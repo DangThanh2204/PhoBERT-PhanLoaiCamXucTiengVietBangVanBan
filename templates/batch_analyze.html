@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+
+{% block title %}Phân tích Hàng loạt - Sentiment Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="mb-0">
+                <i class="fas fa-list me-2 text-success"></i>
+                Phân tích Cảm xúc Hàng loạt
+            </h2>
+            <a href="{{ url_for('analyze_page') }}" class="btn btn-outline-success">
+                <i class="fas fa-search me-1"></i>Phân tích đơn
+            </a>
+        </div>
+
+        <!-- Upload & Text Input -->
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-upload me-2"></i>Upload File hoặc Nhập Danh sách</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <label class="form-label fw-bold">Upload File:</label>
+                    <input type="file" class="form-control" id="fileInput" accept=".csv,.txt">
+                    <div class="form-text">CSV (cột "text") hoặc TXT (mỗi dòng 1 văn bản)</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Hoặc nhập danh sách văn bản:</label>
+                    <textarea class="form-control" id="batchTextInput" rows="6"
+                              placeholder="Mỗi dòng là một văn bản cần phân tích..."></textarea>
+                    <div class="form-text">Mỗi dòng là một văn bản độc lập</div>
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap mt-3">
+                    <button type="button" class="btn btn-success" id="analyzeBatchBtn">
+                        <i class="fas fa-play me-1"></i>Phân tích Hàng loạt
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="clearBatchBtn">
+                        <i class="fas fa-eraser me-1"></i>Xóa tất cả
+                    </button>
+                    <button type="button" class="btn btn-outline-info" id="loadSampleBatchBtn">
+                        <i class="fas fa-magic me-1"></i>Dữ liệu mẫu
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="batchLoading" class="text-center py-4" style="display: none;">
+            <div class="spinner-border text-success mb-3" style="width: 3rem; height: 3rem;"></div>
+            <h5>Đang phân tích...</h5>
+            <p class="text-muted">Đang xử lý <span id="progressText">0</span> văn bản</p>
+        </div>
+
+        <!-- Results -->
+        <div id="batchResults" style="display: none;">
+            <!-- Statistics -->
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Thống kê Kết quả</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3"><div class="border rounded p-3"><h3 id="totalCount" class="text-primary">0</h3><p class="mb-0 text-muted">Tổng số</p></div></div>
+                        <div class="col-md-3"><div class="border rounded p-3"><h3 id="positiveCount" class="text-success">0</h3><p class="mb-0 text-muted">Tích cực</p></div></div>
+                        <div class="col-md-3"><div class="border rounded p-3"><h3 id="negativeCount" class="text-danger">0</h3><p class="mb-0 text-muted">Tiêu cực</p></div></div>
+                        <div class="col-md-3"><div class="border rounded p-3"><h3 id="neutralCount" class="text-warning">0</h3><p class="mb-0 text-muted">Trung tính</p></div></div>
+                    </div>
+                    <div class="row mt-4">
+                        <div class="col-md-6"><canvas id="distributionChart" height="200"></canvas></div>
+                        <div class="col-md-6"><div id="sentimentBreakdown"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-table me-2"></i>Kết quả Chi tiết</h5>
+                    <button class="btn btn-light btn-sm" id="downloadBtn"><i class="fas fa-download me-1"></i>Tải kết quả</button>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover" id="resultsTable">
+                            <thead>
+                                <tr><th>#</th><th>Văn bản</th><th>Cảm xúc</th><th>Độ tin cậy</th><th>Hành động</th></tr>
+                            </thead>
+                            <tbody id="resultsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="batchError" class="alert alert-danger mt-3" style="display: none;">
+            <i class="fas fa-exclamation-triangle me-2"></i><span id="batchErrorMessage"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const fileInput = document.getElementById('fileInput');
+const batchTextInput = document.getElementById('batchTextInput');
+const analyzeBatchBtn = document.getElementById('analyzeBatchBtn');
+const clearBatchBtn = document.getElementById('clearBatchBtn');
+const loadSampleBatchBtn = document.getElementById('loadSampleBatchBtn');
+const batchLoading = document.getElementById('batchLoading');
+const batchResults = document.getElementById('batchResults');
+const batchError = document.getElementById('batchError');
+const batchErrorMessage = document.getElementById('batchErrorMessage');
+const progressText = document.getElementById('progressText');
+const downloadBtn = document.getElementById('downloadBtn');
+
+const sampleBatchTexts = [
+    "Sản phẩm tuyệt vời, chất lượng tốt!",
+    "Dịch vụ rất tệ, không hài lòng.",
+    "Sản phẩm bình thường, không có gì đặc biệt.",
+    "Tuyệt vời! Sẽ mua lại lần sau.",
+    "Chất lượng kém, không đúng như mô tả.",
+    "Giao hàng nhanh, đóng gói cẩn thận.",
+    "Nhân viên tư vấn nhiệt tình, chuyên nghiệp.",
+    "Sản phẩm lỗi, cần cải thiện chất lượng.",
+    "Đúng như mong đợi, giá cả hợp lý.",
+    "Rất thất vọng về dịch vụ này."
+];
+
+analyzeBatchBtn.addEventListener('click', analyzeBatch);
+clearBatchBtn.addEventListener('click', clearBatch);
+loadSampleBatchBtn.addEventListener('click', loadSampleBatch);
+downloadBtn.addEventListener('click', downloadResults);
+fileInput.addEventListener('change', handleFileUpload);
+
+function analyzeBatch() {
+    let texts = [];
+    if (fileInput.files.length > 0) {
+        processFile(fileInput.files[0]);
+        return;
+    } else {
+        const inputText = batchTextInput.value.trim();
+        if (!inputText) { showBatchError('Vui lòng upload file hoặc nhập danh sách văn bản!'); return; }
+        texts = inputText.split('\n').filter(t => t.trim());
+    }
+    if (texts.length === 0) { showBatchError('Không có văn bản hợp lệ để phân tích!'); return; }
+    startBatchAnalysis(texts);
+}
+
+function processFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        let texts = [];
+        try {
+            const content = e.target.result;
+            if (file.name.endsWith('.csv')) {
+                const lines = content.split('\n');
+                const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+                const idx = headers.indexOf('text');
+                if (idx === -1) { showBatchError('File CSV phải có cột "text"'); return; }
+                for (let i=1;i<lines.length;i++){if(lines[i].trim()){texts.push(lines[i].split(',')[idx].trim());}}
+            } else if (file.name.endsWith('.txt')) {
+                texts = content.split('\n').filter(l => l.trim());
+            } else { showBatchError('Định dạng file không được hỗ trợ!'); return; }
+            if(texts.length===0){showBatchError('File không chứa dữ liệu hợp lệ!');return;}
+            startBatchAnalysis(texts);
+        } catch(err){showBatchError('Lỗi xử lý file: '+err.message);}
+    };
+    reader.onerror = ()=>{showBatchError('Lỗi đọc file!');};
+    reader.readAsText(file);
+}
+
+function handleFileUpload(){ batchTextInput.value=''; }
+
+function startBatchAnalysis(texts){
+    showBatchLoading(); hideBatchResults(); hideBatchError();
+    progressText.textContent = texts.length;
+    analyzeBatchBtn.disabled=true; analyzeBatchBtn.innerHTML='<i class="fas fa-spinner fa-spin me-1"></i>Đang phân tích...';
+
+    let apiUrl, body;
+    if(fileInput.files.length>0){
+        apiUrl='/api/upload_file';
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        body = formData;
+    } else {
+        apiUrl='/api/batch_analyze';
+        body = JSON.stringify({texts:texts});
+    }
+
+    fetch(apiUrl,{
+        method:'POST',
+        body:body,
+        headers:fileInput.files.length>0?{}:{'Content-Type':'application/json'}
+    })
+    .then(res=>res.json())
+    .then(data=>{data.success?displayBatchResults(data):showBatchError(data.error||'Có lỗi xảy ra');})
+    .catch(err=>showBatchError('Lỗi kết nối: '+err.message))
+    .finally(()=>{hideBatchLoading(); analyzeBatchBtn.disabled=false; analyzeBatchBtn.innerHTML='<i class="fas fa-play me-1"></i>Phân tích Hàng loạt';});
+}
+
+function displayBatchResults(data){
+    const results=data.results, stats=data.statistics;
+    document.getElementById('totalCount').textContent=stats.total;
+    document.getElementById('positiveCount').textContent=stats.sentiment_distribution['TÍCH CỰC']||0;
+    document.getElementById('negativeCount').textContent=stats.sentiment_distribution['TIÊU CỰC']||0;
+    document.getElementById('neutralCount').textContent=stats.sentiment_distribution['TRUNG TÍNH']||0;
+    createDistributionChart(stats.sentiment_distribution);
+    createSentimentBreakdown(stats.sentiment_distribution,stats.total);
+    populateResultsTable(results);
+    window.batchResultsData=data;
+    showBatchResults();
+}
+
+function createDistributionChart(dist) {
+    const labels = Object.keys(dist);
+    const data = Object.values(dist);
+    const bg = labels.map(getSentimentColor);
+    const ctx = document.getElementById('distributionChart').getContext('2d');
+
+    // Xóa chart cũ nếu có
+    if (window.distributionChart && typeof window.distributionChart.destroy === 'function') {
+        window.distributionChart.destroy();
+    }
+
+    window.distributionChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: data,
+                backgroundColor: bg,
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: {
+                    callbacks: {
+                        label: function(c) {
+                            const l = c.label, v = c.raw, total = c.dataset.data.reduce((a,b) => a+b, 0);
+                            return `${l}: ${v} (${((v/total)*100).toFixed(1)}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+
+function createSentimentBreakdown(dist,total){
+    let html='<div class="list-group">';
+    for(const [s,c] of Object.entries(dist)){
+        const pct=((c/total)*100).toFixed(1), cls=getSentimentBadgeClass(s);
+        html+=`<div class="list-group-item d-flex justify-content-between align-items-center">
+            <span><i class="fas ${getSentimentIcon(s)} me-2"></i>${s}</span>
+            <div><span class="badge ${cls} me-2">${c}</span><span class="text-muted">${pct}%</span></div>
+        </div>`;
+    }
+    html+='</div>';
+    document.getElementById('sentimentBreakdown').innerHTML=html;
+}
+
+function populateResultsTable(results){
+    const tbody=document.getElementById('resultsTableBody'); tbody.innerHTML='';
+    results.forEach((r,i)=>{
+        const s=r.sentiment||'LỖI', conf=r.confidence? (r.confidence*100).toFixed(2)+'%':'N/A', cls=getSentimentBadgeClass(s), textPreview=r.text.length>100?r.text.substring(0,100)+'...':r.text;
+        const row=document.createElement('tr');
+        row.innerHTML=`<td>${i+1}</td><td title="${r.text}">${textPreview}</td>
+        <td><span class="badge ${cls}"><i class="fas ${getSentimentIcon(s)} me-1"></i>${s}</span></td>
+        <td>${conf}</td>
+        <td><button class="btn btn-sm btn-outline-primary view-detail" data-index="${i}"><i class="fas fa-eye me-1"></i>Chi tiết</button></td>`;
+        tbody.appendChild(row);
+    });
+    document.querySelectorAll('.view-detail').forEach(btn=>btn.addEventListener('click',()=>showResultDetail(results[btn.getAttribute('data-index')])));
+}
+
+function showResultDetail(r){
+    const modalHTML=`<div class="modal fade" id="detailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-info-circle me-2"></i>Chi tiết Kết quả</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3"><strong>Văn bản gốc:</strong><p class="text-muted mt-1">${r.text}</p></div>
+                    ${r.processed_text?`<div class="mb-3"><strong>Văn bản đã xử lý:</strong><p class="text-muted mt-1">${r.processed_text}</p></div>`:''}
+                    <div class="mb-3"><strong>Cảm xúc:</strong><span class="badge ${getSentimentBadgeClass(r.sentiment)} ms-2">${r.sentiment}</span></div>
+                    <div class="mb-3"><strong>Độ tin cậy:</strong><span class="ms-2">${(r.confidence*100).toFixed(2)}%</span></div>
+                    ${r.probabilities?`<div><strong>Xác suất chi tiết:</strong><div class="mt-2">${Object.entries(r.probabilities).map(([l,p])=>`<div class="d-flex justify-content-between align-items-center mb-1"><span>${l}</span><span class="badge bg-light text-dark">${(p*100).toFixed(2)}%</span></div>`).join('')}</div></div>`:''}
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button></div>
+            </div>
+        </div>
+    </div>`;
+    const existing=document.getElementById('detailModal'); if(existing) existing.remove();
+    document.body.insertAdjacentHTML('beforeend',modalHTML);
+    new bootstrap.Modal(document.getElementById('detailModal')).show();
+}
+
+function downloadResults(){
+    if(!window.batchResultsData){showBatchError('Không có dữ liệu để tải về!'); return;}
+    let csv='Text,Sentiment,Confidence,Processed_Text\n';
+    window.batchResultsData.results.forEach(r=>{
+        csv+=`"${r.text.replace(/"/g,'""')}",${r.sentiment},${(r.confidence*100).toFixed(2)}%,"${r.processed_text?r.processed_text.replace(/"/g,'""'):''}"\n`;
+    });
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const link=document.createElement('a'); const url=URL.createObjectURL(blob);
+    link.setAttribute('href',url); link.setAttribute('download',`sentiment_results_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility='hidden'; document.body.appendChild(link); link.click(); document.body.removeChild(link);
+}
+
+function getSentimentColor(s){switch(s){case'TÍCH CỰC':return'rgba(40, 167, 69, 0.8)';case'TIÊU CỰC':return'rgba(220, 53, 69, 0.8)';case'TRUNG TÍNH':return'rgba(255, 193, 7, 0.8)';default:return'rgba(108, 117, 125, 0.8)';}}
+function getSentimentBadgeClass(s){switch(s){case'TÍCH CỰC':return'bg-success';case'TIÊU CỰC':return'bg-danger';case'TRUNG TÍNH':return'bg-warning';default:return'bg-secondary';}}
+function getSentimentIcon(s){switch(s){case'TÍCH CỰC':return'fa-smile';case'TIÊU CỰC':return'fa-frown';case'TRUNG TÍNH':return'fa-meh';default:return'fa-question';}}
+
+function loadSampleBatch(){batchTextInput.value=sampleBatchTexts.join('\n'); fileInput.value='';}
+function clearBatch(){fileInput.value=''; batchTextInput.value=''; hideBatchResults(); hideBatchError();}
+function showBatchLoading(){batchLoading.style.display='block';}
+function hideBatchLoading(){batchLoading.style.display='none';}
+function showBatchResults(){batchResults.style.display='block';}
+function hideBatchResults(){batchResults.style.display='none';}
+function showBatchError(msg){batchErrorMessage.textContent=msg; batchError.style.display='block';}
+function hideBatchError(){batchError.style.display='none';}
+hideBatchResults(); hideBatchError();
+</script>
+{% endblock %}

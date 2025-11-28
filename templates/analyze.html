@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+
+{% block title %}Phân tích Đơn - Sentiment Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="mb-0">
+                <i class="fas fa-search me-2 text-primary"></i>
+                Phân tích Cảm xúc Đơn lẻ
+            </h2>
+            <a href="{{ url_for('batch_analyze_page') }}" class="btn btn-outline-primary">
+                <i class="fas fa-list me-1"></i>Phân tích hàng loạt
+            </a>
+        </div>
+
+        <!-- Input Section -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-edit me-2"></i>
+                    Nhập văn bản cần phân tích
+                </h5>
+            </div>
+            <div class="card-body">
+                <form id="analyzeForm">
+                    <div class="mb-3">
+                        <label for="textInput" class="form-label">Văn bản tiếng Việt:</label>
+                        <textarea class="form-control" id="textInput" rows="5" 
+                                  placeholder="Nhập câu hoặc đoạn văn bản tiếng Việt để phân tích cảm xúc..."></textarea>
+                        <div class="form-text">Ví dụ: "Sản phẩm này rất tuyệt vời, tôi rất thích!"</div>
+                    </div>
+                    
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="submit" class="btn btn-primary" id="analyzeBtn">
+                            <i class="fas fa-play me-1"></i>Phân tích ngay
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="clearBtn">
+                            <i class="fas fa-eraser me-1"></i>Xóa
+                        </button>
+                        <button type="button" class="btn btn-outline-info" id="sampleBtn">
+                            <i class="fas fa-magic me-1"></i>Ví dụ mẫu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loadingSection" class="text-center py-4" style="display: none;">
+            <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;"></div>
+            <h5>Đang phân tích cảm xúc...</h5>
+            <p class="text-muted">Mô hình đang xử lý văn bản của bạn</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultSection" style="display: none;">
+            <!-- Main Result -->
+            <div class="card mb-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-pie me-2"></i>
+                        Kết quả Phân tích
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div id="mainResult" class="text-center"></div>
+                </div>
+            </div>
+
+            <!-- Detailed Analysis -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-info text-white">
+                            <h6 class="mb-0">
+                                <i class="fas fa-chart-bar me-1"></i>
+                                Xác suất Chi tiết
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="probabilityChart"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-header bg-warning text-dark">
+                            <h6 class="mb-0">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Phân tích Chi tiết
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div id="detailedAnalysis"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Section -->
+        <div id="errorSection" class="alert alert-danger" style="display: none;">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <span id="errorMessage"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Sample texts
+const sampleTexts = [
+    "Sản phẩm này rất tuyệt vời, chất lượng tốt, giá cả hợp lý!",
+    "Dịch vụ tệ quá, nhân viên không nhiệt tình, sẽ không quay lại nữa.",
+    "Sản phẩm bình thường, không có gì đặc biệt, đúng với giá tiền.",
+    "Tuyệt vời! Hoàn toàn vượt ngoài mong đợi, sẽ giới thiệu cho bạn bè.",
+    "Rất thất vọng, sản phẩm không như mô tả, chất lượng kém."
+];
+
+// DOM elements
+const analyzeForm = document.getElementById('analyzeForm');
+const textInput = document.getElementById('textInput');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const clearBtn = document.getElementById('clearBtn');
+const sampleBtn = document.getElementById('sampleBtn');
+const loadingSection = document.getElementById('loadingSection');
+const resultSection = document.getElementById('resultSection');
+const errorSection = document.getElementById('errorSection');
+const errorMessage = document.getElementById('errorMessage');
+const mainResult = document.getElementById('mainResult');
+const probabilityChart = document.getElementById('probabilityChart');
+const detailedAnalysis = document.getElementById('detailedAnalysis');
+
+// Event listeners
+analyzeForm.addEventListener('submit', analyzeSentiment);
+clearBtn.addEventListener('click', clearForm);
+sampleBtn.addEventListener('click', loadSampleText);
+
+function analyzeSentiment(e) {
+    e.preventDefault();
+    
+    const text = textInput.value.trim();
+    if (!text) {
+        showError('Vui lòng nhập văn bản cần phân tích!');
+        return;
+    }
+
+    if (text.length > 1000) {
+        showError('Văn bản quá dài (tối đa 1000 ký tự)!');
+        return;
+    }
+
+    // Show loading, hide others
+    showLoading();
+    hideResults();
+    hideError();
+
+    // Disable button
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Đang phân tích...';
+
+    // Call API với error handling tốt hơn
+    fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ text: text })
+    })
+    .then(response => {
+        if (!response.ok) {
+            // Nếu response không ok, thử parse error message
+            return response.text().then(text => {
+                throw new Error(`HTTP ${response.status}: ${text}`);
+            });
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            displayResults(data.result);
+        } else {
+            showError(data.error || 'Có lỗi xảy ra khi phân tích');
+        }
+    })
+    .catch(error => {
+        console.error('API Error:', error);
+        if (error.message.includes('Unexpected token')) {
+            showError('Lỗi server: Response không hợp lệ. Vui lòng thử lại sau.');
+        } else {
+            showError('Lỗi kết nối: ' + error.message);
+        }
+    })
+    .finally(() => {
+        hideLoading();
+        analyzeBtn.disabled = false;
+        analyzeBtn.innerHTML = '<i class="fas fa-play me-1"></i>Phân tích ngay';
+    });
+}
+
+
+function displayResults(result) {
+    // Display main result
+    const sentimentClass = getSentimentClass(result.sentiment);
+    mainResult.innerHTML = `
+        <div class="alert ${sentimentClass.alert} text-center py-4">
+            <i class="fas ${sentimentClass.icon} fa-4x mb-3"></i>
+            <h3 class="alert-heading">${result.sentiment}</h3>
+            <p class="mb-2 fs-5">Độ tin cậy: <strong>${(result.confidence * 100).toFixed(2)}%</strong></p>
+            <p class="mb-0">${result.explanation}</p>
+        </div>
+    `;
+
+    // Display probability chart
+    displayProbabilityChart(result.probabilities);
+
+    // Display detailed analysis
+    displayDetailedAnalysis(result);
+
+    // Show results
+    showResults();
+}
+
+function displayProbabilityChart(probabilities) {
+    const labels = Object.keys(probabilities);
+    const data = Object.values(probabilities).map(p => p * 100);
+    const backgroundColors = labels.map(label => getSentimentClass(label).color);
+
+    probabilityChart.innerHTML = `
+        <canvas id="probChart" height="200"></canvas>
+    `;
+
+    const ctx = document.getElementById('probChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Xác suất (%)',
+                data: data,
+                backgroundColor: backgroundColors,
+                borderColor: backgroundColors.map(color => color.replace('0.2', '1')),
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Xác suất (%)'
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Cảm xúc'
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.label}: ${context.raw.toFixed(2)}%`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function displayDetailedAnalysis(result) {
+    let analysisHTML = `
+        <div class="mb-3">
+            <h6>Văn bản đã xử lý:</h6>
+            <p class="text-muted border-start border-3 border-info ps-3">${result.processed_text}</p>
+        </div>
+        
+        <div class="mb-3">
+            <h6>Phân tích xác suất:</h6>
+            <div class="list-group">
+    `;
+
+    for (const [label, prob] of Object.entries(result.probabilities)) {
+        const sentimentClass = getSentimentClass(label);
+        analysisHTML += `
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="fas ${sentimentClass.icon} me-2" style="color: ${sentimentClass.color}"></i>
+                    ${label}
+                </span>
+                <span class="badge ${sentimentClass.badge} rounded-pill">${(prob * 100).toFixed(2)}%</span>
+            </div>
+        `;
+    }
+
+    analysisHTML += `
+            </div>
+        </div>
+        
+        <div>
+            <h6>Đánh giá độ tin cậy:</h6>
+            <div class="progress mb-2" style="height: 20px;">
+                <div class="progress-bar ${getConfidenceClass(result.confidence)}" 
+                     style="width: ${result.confidence * 100}%">
+                    ${(result.confidence * 100).toFixed(1)}%
+                </div>
+            </div>
+            <small class="text-muted">
+                ${getConfidenceText(result.confidence)}
+            </small>
+        </div>
+    `;
+
+    detailedAnalysis.innerHTML = analysisHTML;
+}
+
+// Helper functions
+function getSentimentClass(sentiment) {
+    switch(sentiment) {
+        case 'TÍCH CỰC':
+            return {
+                alert: 'alert-success',
+                icon: 'fa-smile',
+                color: 'rgba(40, 167, 69, 0.8)',
+                badge: 'bg-success'
+            };
+        case 'TIÊU CỰC':
+            return {
+                alert: 'alert-danger',
+                icon: 'fa-frown',
+                color: 'rgba(220, 53, 69, 0.8)',
+                badge: 'bg-danger'
+            };
+        case 'TRUNG TÍNH':
+            return {
+                alert: 'alert-warning',
+                icon: 'fa-meh',
+                color: 'rgba(255, 193, 7, 0.8)',
+                badge: 'bg-warning'
+            };
+        default:
+            return {
+                alert: 'alert-secondary',
+                icon: 'fa-question',
+                color: 'rgba(108, 117, 125, 0.8)',
+                badge: 'bg-secondary'
+            };
+    }
+}
+
+function getConfidenceClass(confidence) {
+    if (confidence > 0.8) return 'bg-success';
+    if (confidence > 0.6) return 'bg-info';
+    if (confidence > 0.4) return 'bg-warning';
+    return 'bg-danger';
+}
+
+function getConfidenceText(confidence) {
+    if (confidence > 0.8) return 'Mô hình rất tự tin về kết quả này';
+    if (confidence > 0.6) return 'Mô hình khá tự tin về kết quả';
+    if (confidence > 0.4) return 'Mô hình không chắc chắn lắm';
+    return 'Mô hình rất không chắc chắn về kết quả';
+}
+
+function loadSampleText() {
+    const randomText = sampleTexts[Math.floor(Math.random() * sampleTexts.length)];
+    textInput.value = randomText;
+}
+
+function clearForm() {
+    textInput.value = '';
+    hideResults();
+    hideError();
+}
+
+function showLoading() {
+    loadingSection.style.display = 'block';
+}
+
+function hideLoading() {
+    loadingSection.style.display = 'none';
+}
+
+function showResults() {
+    resultSection.style.display = 'block';
+}
+
+function hideResults() {
+    resultSection.style.display = 'none';
+}
+
+function showError(message) {
+    errorMessage.textContent = message;
+    errorSection.style.display = 'block';
+}
+
+function hideError() {
+    errorSection.style.display = 'none';
+}
+
+// Initialize
+hideResults();
+hideError();
+</script>
+{% endblock %}

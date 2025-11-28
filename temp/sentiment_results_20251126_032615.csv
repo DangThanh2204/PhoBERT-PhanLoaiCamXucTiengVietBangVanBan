@@ -1,0 +1,11 @@
+text,sentiment,confidence,processed_text
+"Sản phẩm tuyệt vời, chất lượng tốt!",TRUNG TÍNH,0.35789698362350464,sản_phẩm tuyệt_vời chất_lượng tốt
+"Dịch vụ rất tệ, không hài lòng.",TÍCH CỰC,0.5117869973182678,dịch_vụ rất tệ không hài_lòng
+"Sản phẩm bình thường, không có gì đặc biệt.",TÍCH CỰC,0.5435596108436584,sản_phẩm bình_thường không có gì đặc_biệt
+Tuyệt vời! Sẽ mua lại lần sau.,TÍCH CỰC,0.6696749329566956,tuyệt_vời sẽ mua lại lần sau
+"Chất lượng kém, không đúng như mô tả.",TÍCH CỰC,0.5390579700469971,chất_lượng kém không đúng như mô_tả
+"Giao hàng nhanh, đóng gói cẩn thận.",TÍCH CỰC,0.576000452041626,giao hàng nhanh đóng_gói cẩn_thận
+"Nhân viên tư vấn nhiệt tình, chuyên nghiệp.",TÍCH CỰC,0.5605500340461731,nhân_viên tư_vấn nhiệt_tình chuyên_nghiệp
+"Sản phẩm lỗi, cần cải thiện chất lượng.",TÍCH CỰC,0.6123418211936951,sản_phẩm lỗi cần cải_thiện chất_lượng
+"Đúng như mong đợi, giá cả hợp lý.",TIÊU CỰC,0.37978804111480713,đúng như mong_đợi giá_cả hợp_lý
+Rất thất vọng về dịch vụ này.,TÍCH CỰC,0.7136711478233337,rất thất_vọng về dịch_vụ này

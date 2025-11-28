@@ -1,0 +1,540 @@
+{% extends "base.html" %}
+
+{% block title %}Thống kê Chi tiết - Phân loại Cảm xúc Tiếng Việt{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="h3 mb-0">
+                    <i class="fas fa-chart-bar me-2 text-primary"></i>
+                    Thống kê Chi tiết
+                </h1>
+                <small class="text-muted" id="lastUpdateText">
+                    <i class="fas fa-circle text-success me-1" id="connectionStatus"></i>
+                    <span id="lastUpdateTime">Đang kết nối...</span>
+                </small>
+            </div>
+            <div>
+                <button id="refreshStats" class="btn btn-outline-primary"><i class="fas fa-sync-alt me-1"></i>Làm mới</button>
+                <button id="clearAllStats" class="btn btn-outline-danger"><i class="fas fa-trash me-1"></i>Xóa dữ liệu</button>
+                <button id="exportStats" class="btn btn-success"><i class="fas fa-download me-1"></i>Xuất báo cáo</button>
+            </div>
+        </div>
+
+        <!-- Real-time Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body">
+                        <h4 id="totalAnalyses" class="mb-0">0</h4>
+                        <p class="mb-0">Tổng phân tích</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body">
+                        <h4 id="positiveCount" class="mb-0">0</h4>
+                        <p class="mb-0">Tích cực</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-white">
+                    <div class="card-body">
+                        <h4 id="neutralCount" class="mb-0">0</h4>
+                        <p class="mb-0">Trung tính</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-danger text-white">
+                    <div class="card-body">
+                        <h4 id="negativeCount" class="mb-0">0</h4>
+                        <p class="mb-0">Tiêu cực</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confidence & Method Stats -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Độ tin cậy Trung bình</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center">
+                            <h2 id="avgConfidence" class="text-primary mb-0">0%</h2>
+                            <p class="text-muted">Độ tin cậy trung bình của tất cả phân tích</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-secondary text-white">
+                        <h6 class="mb-0"><i class="fas fa-cogs me-2"></i>Phương pháp Phân tích</h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="methodDistribution" class="text-center">
+                            <!-- Method distribution will be filled by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header"><h5>Phân bố Cảm xúc</h5></div>
+                    <div class="card-body">
+                        <canvas id="distributionChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header"><h5>Phân bố Độ tin cậy</h5></div>
+                    <div class="card-body">
+                        <canvas id="confidenceChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Time Series -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header"><h5>Phân tích Theo Thời Gian</h5></div>
+                    <div class="card-body">
+                        <canvas id="timeSeriesChart" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Analyses Table -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Phân tích Gần đây (<span id="recentCount">0</span>)</h5>
+                <div>
+                    <button id="filterAll" class="btn btn-sm btn-outline-primary active">Tất cả</button>
+                    <button id="filterPositive" class="btn btn-sm btn-outline-success">Tích cực</button>
+                    <button id="filterNeutral" class="btn btn-sm btn-outline-warning">Trung tính</button>
+                    <button id="filterNegative" class="btn btn-sm btn-outline-danger">Tiêu cực</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Thời gian</th>
+                                <th>Văn bản</th>
+                                <th>Cảm xúc</th>
+                                <th>Độ tin cậy</th>
+                                <th>Phương pháp</th>
+                                <th>Loại</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentAnalysesTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+let distributionChart = null, confidenceChart = null, timeSeriesChart = null;
+let currentFilter = 'all';
+
+// Hàm tổng hợp stats từ toàn bộ history với thông tin chi tiết
+function calculateStats(history) {
+    const sentimentCounts = {'TÍCH CỰC': 0, 'TRUNG TÍNH': 0, 'TIÊU CỰC': 0, 'LỖI': 0};
+    const methodCounts = {};
+    const confidenceBySentiment = {'TÍCH CỰC': [], 'TRUNG TÍNH': [], 'TIÊU CỰC': []};
+    const timeSeries = {};
+    let totalConfidence = 0;
+    let validAnalyses = 0;
+
+    history.forEach(item => {
+        const sentiment = item.result.sentiment;
+        const confidence = item.result.confidence || 0;
+        const method = item.result.method || 'unknown';
+        const date = new Date(item.timestamp).toISOString().split('T')[0];
+
+        // Đếm sentiment
+        sentimentCounts[sentiment] = (sentimentCounts[sentiment] || 0) + 1;
+        
+        // Đếm method
+        methodCounts[method] = (methodCounts[method] || 0) + 1;
+        
+        // Thu thập confidence theo sentiment
+        if (confidenceBySentiment[sentiment]) {
+            confidenceBySentiment[sentiment].push(confidence);
+        }
+        
+        // Tính tổng confidence
+        if (confidence > 0) {
+            totalConfidence += confidence;
+            validAnalyses++;
+        }
+        
+        // Time series data
+        if (!timeSeries[date]) {
+            timeSeries[date] = {'TÍCH CỰC': 0, 'TRUNG TÍNH': 0, 'TIÊU CỰC': 0};
+        }
+        if (timeSeries[date][sentiment] !== undefined) {
+            timeSeries[date][sentiment]++;
+        }
+    });
+
+    // Tính confidence trung bình theo sentiment
+    const avgConfidenceBySentiment = {};
+    Object.keys(confidenceBySentiment).forEach(sentiment => {
+        const confidences = confidenceBySentiment[sentiment];
+        avgConfidenceBySentiment[sentiment] = confidences.length > 0 ? 
+            confidences.reduce((a, b) => a + b, 0) / confidences.length : 0;
+    });
+
+    return {
+        total: history.length,
+        sentimentCounts,
+        methodCounts,
+        avgConfidence: validAnalyses > 0 ? totalConfidence / validAnalyses : 0,
+        avgConfidenceBySentiment,
+        timeSeries,
+        history
+    };
+}
+
+// Update Cards với thông tin chi tiết
+function updateCards(stats) {
+    document.getElementById('totalAnalyses').textContent = stats.total;
+    document.getElementById('positiveCount').textContent = stats.sentimentCounts['TÍCH CỰC'];
+    document.getElementById('neutralCount').textContent = stats.sentimentCounts['TRUNG TÍNH'];
+    document.getElementById('negativeCount').textContent = stats.sentimentCounts['TIÊU CỰC'];
+    document.getElementById('avgConfidence').textContent = (stats.avgConfidence * 100).toFixed(1) + '%';
+    
+    // Update method distribution
+    const methodDiv = document.getElementById('methodDistribution');
+    let methodHTML = '';
+    for (const [method, count] of Object.entries(stats.methodCounts)) {
+        const percentage = ((count / stats.total) * 100).toFixed(1);
+        methodHTML += `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="text-start">${method}</span>
+                <span class="badge bg-primary">${count} (${percentage}%)</span>
+            </div>
+        `;
+    }
+    methodDiv.innerHTML = methodHTML;
+}
+
+// Update Recent Table với filtering
+function updateRecentTable(history, filter = 'all') {
+    const tbody = document.getElementById('recentAnalysesTable');
+    
+    // Filter history
+    let filteredHistory = history;
+    if (filter !== 'all') {
+        const filterMap = {
+            'positive': 'TÍCH CỰC',
+            'neutral': 'TRUNG TÍNH', 
+            'negative': 'TIÊU CỰC'
+        };
+        filteredHistory = history.filter(item => item.result.sentiment === filterMap[filter]);
+    }
+    
+    if (!filteredHistory.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center">Chưa có dữ liệu</td></tr>';
+        document.getElementById('recentCount').textContent = '0';
+        return;
+    }
+    
+    tbody.innerHTML = filteredHistory.slice().reverse().map(item => {
+        const sentiment = item.result.sentiment;
+        const confidence = (item.result.confidence * 100).toFixed(1);
+        const timestamp = new Date(item.timestamp).toLocaleString('vi-VN');
+        const text = item.text.length > 30 ? item.text.substr(0, 30) + '...' : item.text;
+        const method = item.result.method || 'unknown';
+        const type = item.type || 'single';
+        
+        const sentimentBadge = sentiment === 'TÍCH CỰC' ? 'bg-success' : 
+                             sentiment === 'TIÊU CỰC' ? 'bg-danger' : 'bg-warning';
+        
+        return `<tr>
+            <td>${timestamp}</td>
+            <td title="${item.text}">${text}</td>
+            <td><span class="badge ${sentimentBadge}">${sentiment}</span></td>
+            <td>${confidence}%</td>
+            <td><span class="badge bg-secondary">${method}</span></td>
+            <td>${type}</td>
+        </tr>`;
+    }).join('');
+    
+    document.getElementById('recentCount').textContent = filteredHistory.length;
+}
+
+// Render Charts với dữ liệu chi tiết
+function renderDistributionChart(stats) {
+    const ctx = document.getElementById('distributionChart').getContext('2d');
+    if (distributionChart) distributionChart.destroy();
+    
+    const labels = Object.keys(stats.sentimentCounts).filter(key => stats.sentimentCounts[key] > 0);
+    const data = labels.map(label => stats.sentimentCounts[label]);
+    const backgroundColors = labels.map(label => 
+        label === 'TÍCH CỰC' ? 'rgba(40, 167, 69, 0.8)' :
+        label === 'TIÊU CỰC' ? 'rgba(220, 53, 69, 0.8)' :
+        label === 'TRUNG TÍNH' ? 'rgba(255, 193, 7, 0.8)' :
+        'rgba(108, 117, 125, 0.8)'
+    );
+
+    distributionChart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: data,
+                backgroundColor: backgroundColors,
+                borderWidth: 2,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const label = context.label;
+                            const value = context.raw;
+                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                            const percentage = ((value / total) * 100).toFixed(1);
+                            return `${label}: ${value} (${percentage}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function renderConfidenceChart(stats) {
+    const ctx = document.getElementById('confidenceChart').getContext('2d');
+    if (confidenceChart) confidenceChart.destroy();
+    
+    const labels = Object.keys(stats.avgConfidenceBySentiment).filter(key => stats.avgConfidenceBySentiment[key] > 0);
+    const data = labels.map(label => stats.avgConfidenceBySentiment[label] * 100);
+    const backgroundColors = labels.map(label => 
+        label === 'TÍCH CỰC' ? 'rgba(40, 167, 69, 0.8)' :
+        label === 'TIÊU CỰC' ? 'rgba(220, 53, 69, 0.8)' :
+        'rgba(255, 193, 7, 0.8)'
+    );
+
+    confidenceChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Độ tin cậy trung bình (%)',
+                data: data,
+                backgroundColor: backgroundColors,
+                borderColor: backgroundColors.map(color => color.replace('0.8', '1')),
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    title: {
+                        display: true,
+                        text: 'Độ tin cậy (%)'
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return `${context.label}: ${context.raw.toFixed(1)}%`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function renderTimeSeriesChart(stats) {
+    const ctx = document.getElementById('timeSeriesChart').getContext('2d');
+    if (timeSeriesChart) timeSeriesChart.destroy();
+    
+    const labels = Object.keys(stats.timeSeries).sort();
+    const datasets = [
+        {
+            label: 'TÍCH CỰC',
+            data: labels.map(date => stats.timeSeries[date]['TÍCH CỰC'] || 0),
+            borderColor: 'rgba(40, 167, 69, 1)',
+            backgroundColor: 'rgba(40, 167, 69, 0.1)',
+            tension: 0.4,
+            fill: true
+        },
+        {
+            label: 'TRUNG TÍNH',
+            data: labels.map(date => stats.timeSeries[date]['TRUNG TÍNH'] || 0),
+            borderColor: 'rgba(255, 193, 7, 1)',
+            backgroundColor: 'rgba(255, 193, 7, 0.1)',
+            tension: 0.4,
+            fill: true
+        },
+        {
+            label: 'TIÊU CỰC',
+            data: labels.map(date => stats.timeSeries[date]['TIÊU CỰC'] || 0),
+            borderColor: 'rgba(220, 53, 69, 1)',
+            backgroundColor: 'rgba(220, 53, 69, 0.1)',
+            tension: 0.4,
+            fill: true
+        }
+    ];
+
+    timeSeriesChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Ngày'
+                    }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: 'Số lượng phân tích'
+                    },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// Load Data từ API
+async function loadData() {
+    try {
+        const res = await fetch('/api/history');
+        const data = await res.json();
+        if (data.success) {
+            const stats = calculateStats(data.history);
+            updateCards(stats);
+            updateRecentTable(stats.history, currentFilter);
+            renderDistributionChart(stats);
+            renderConfidenceChart(stats);
+            renderTimeSeriesChart(stats);
+            
+            // Update last update time
+            document.getElementById('lastUpdateTime').textContent = 
+                `Cập nhật: ${new Date().toLocaleString('vi-VN')}`;
+        }
+    } catch (err) {
+        console.error('Error loading data:', err);
+        document.getElementById('connectionStatus').className = 'fas fa-circle text-danger me-1';
+    }
+}
+
+// Event Listeners
+document.addEventListener('DOMContentLoaded', function() {
+    loadData();
+    
+    // Refresh button
+    document.getElementById('refreshStats').addEventListener('click', loadData);
+    
+    // Clear stats button
+    document.getElementById('clearAllStats').addEventListener('click', async function() {
+        if (confirm('Bạn có chắc chắn muốn xóa toàn bộ dữ liệu thống kê?')) {
+            try {
+                const response = await fetch('/api/clear_history', {method: 'POST'});
+                const result = await response.json();
+                if (result.success) {
+                    loadData();
+                    alert('Đã xóa toàn bộ dữ liệu thống kê');
+                }
+            } catch (error) {
+                alert('Lỗi khi xóa dữ liệu: ' + error.message);
+            }
+        }
+    });
+    
+    // Export stats button
+    document.getElementById('exportStats').addEventListener('click', function() {
+        alert('Tính năng xuất báo cáo đang được phát triển');
+    });
+    
+    // Filter buttons
+    document.getElementById('filterAll').addEventListener('click', function() {
+        currentFilter = 'all';
+        setActiveFilter('filterAll');
+        loadData();
+    });
+    
+    document.getElementById('filterPositive').addEventListener('click', function() {
+        currentFilter = 'positive';
+        setActiveFilter('filterPositive');
+        loadData();
+    });
+    
+    document.getElementById('filterNeutral').addEventListener('click', function() {
+        currentFilter = 'neutral';
+        setActiveFilter('filterNeutral');
+        loadData();
+    });
+    
+    document.getElementById('filterNegative').addEventListener('click', function() {
+        currentFilter = 'negative';
+        setActiveFilter('filterNegative');
+        loadData();
+    });
+});
+
+function setActiveFilter(activeId) {
+    // Remove active class from all filter buttons
+    ['filterAll', 'filterPositive', 'filterNeutral', 'filterNegative'].forEach(id => {
+        document.getElementById(id).classList.remove('active');
+    });
+    // Add active class to clicked button
+    document.getElementById(activeId).classList.add('active');
+}
+
+// Auto-refresh every 30 seconds
+setInterval(loadData, 30000);
+</script>
+{% endblock %}

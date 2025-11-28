@@ -1,0 +1,29 @@
+app:
+  name: "Vietnamese Sentiment Analysis"
+  version: "1.0.0"
+  debug: true
+  host: "0.0.0.0"
+  port: 5000
+
+model:
+  name: "vinai/phobert-base"
+  max_length: 256
+  batch_size: 16
+  num_classes: 3
+  dropout_rate: 0.3
+
+training:
+  learning_rate: 2e-5
+  epochs: 10
+  warmup_steps: 1000
+  logging_steps: 100
+
+paths:
+  data: "./data"
+  models: "./models/saved_models"
+  logs: "./logs"
+
+sentiment_labels:
+  0: "TIÊU CỰC"
+  1: "TRUNG TÍNH" 
+  2: "TÍCH CỰC"

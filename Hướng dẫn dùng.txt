@@ -1,0 +1,14 @@
+cd đến folder demo 
+venv\Scripts\activate  
+
+nếu cần thì cài thư viện qua requirements.txt
+pip install -r requirements.txt
+
+
+Chạy đồ án 
+set FLASK_APP=app.py          # Windows CMD
+flask run
+ Hoặc 
+ python app.py
+ 
+ Thường Flask sẽ chạy trên http://127.0.0.1:5000

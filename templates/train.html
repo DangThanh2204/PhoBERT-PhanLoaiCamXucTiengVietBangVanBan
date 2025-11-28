@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}Training Model - Sentiment Analysis{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="mb-0">
+                <i class="fas fa-robot me-2 text-warning"></i>
+                Training Model từ File
+            </h2>
+            <a href="{{ url_for('analyze_page') }}" class="btn btn-outline-primary">
+                <i class="fas fa-search me-1"></i>Phân tích đơn
+            </a>
+        </div>
+
+        <!-- Training Form -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0"><i class="fas fa-cogs me-2"></i>Cấu hình Training</h5>
+            </div>
+            <div class="card-body">
+                <form id="trainForm" enctype="multipart/form-data">
+                    <!-- File Upload -->
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">File CSV (có cột "text" và "label"):</label>
+                        <input type="file" class="form-control" name="file" accept=".csv" required>
+                        <div class="form-text">
+                            <strong>Định dạng file CSV:</strong><br>
+                            - Cột <code>"text"</code>: Văn bản tiếng Việt cần phân tích<br>
+                            - Cột <code>"label"</code>: Nhãn cảm xúc (0: Tiêu cực, 1: Trung tính, 2: Tích cực)<br>
+                            - File encoding: UTF-8
+                        </div>
+                    </div>
+                    
+                    <!-- Training Parameters -->
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Epochs:</label>
+                                <input type="number" class="form-control" name="epochs" value="5" min="1" max="20">
+                                <div class="form-text">Số lần học toàn bộ dữ liệu</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Batch Size:</label>
+                                <input type="number" class="form-control" name="batch_size" value="8" min="1" max="32">
+                                <div class="form-text">Số mẫu mỗi lần cập nhật</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Max Length:</label>
+                                <input type="number" class="form-control" name="max_length" value="128" min="32" max="512">
+                                <div class="form-text">Độ dài tối đa của văn bản</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Learning Rate:</label>
+                                <input type="number" step="0.000001" class="form-control" name="learning_rate" value="0.00002" min="0.000001" max="0.001">
+                                <div class="form-text">Tốc độ học (2e-5)</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Performance Info -->
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-info-circle me-2"></i>Thông tin Performance:</h6>
+                        <ul class="mb-0">
+                            <li><strong>Thời gian ước tính:</strong> 2-10 phút tùy số lượng dữ liệu</li>
+                            <li><strong>Độ chính xác mong đợi:</strong> 70-85% với dữ liệu chất lượng</li>
+                            <li><strong>Dung lượng file tối đa:</strong> 10MB</li>
+                            <li><strong>Số mẫu tối đa:</strong> 1000 mẫu (tự động lấy mẫu nếu nhiều hơn)</li>
+                        </ul>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-warning btn-lg w-100">
+                        <i class="fas fa-play-circle me-2"></i>Bắt đầu Training
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Progress Bar (hidden by default) -->
+        <div id="progressSection" class="mt-4" style="display: none;">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-sync-alt me-2"></i>Training Progress</h5>
+                </div>
+                <div class="card-body">
+                    <div class="progress mb-3" style="height: 25px;">
+                        <div id="trainingProgress" class="progress-bar progress-bar-striped progress-bar-animated bg-info" 
+                             role="progressbar" style="width: 0%">0%</div>
+                    </div>
+                    <div id="progressText" class="text-center">Đang khởi tạo...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Section -->
+        <div id="result" class="mt-4"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('trainForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    const resultDiv = document.getElementById('result');
+    const progressSection = document.getElementById('progressSection');
+    const progressBar = document.getElementById('trainingProgress');
+    const progressText = document.getElementById('progressText');
+    
+    // Hiển thị loading
+    resultDiv.innerHTML = `
+        <div class="alert alert-info">
+            <div class="d-flex align-items-center">
+                <div class="spinner-border me-3" role="status"></div>
+                <div>
+                    <h5 class="mb-1">Đang chuẩn bị training...</h5>
+                    <p class="mb-0">Vui lòng chờ trong giây lát</p>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    // Hiển thị progress bar
+    progressSection.style.display = 'block';
+    progressBar.style.width = '10%';
+    progressBar.textContent = '10%';
+    progressText.textContent = 'Đang xử lý file...';
+
+    try {
+        const response = await fetch('/api/train', {
+            method: 'POST',
+            body: formData
+        });
+        
+        // Cập nhật progress
+        progressBar.style.width = '30%';
+        progressBar.textContent = '30%';
+        progressText.textContent = 'Đang khởi tạo model...';
+
+        const data = await response.json();
+        
+        if (data.success) {
+            progressBar.style.width = '100%';
+            progressBar.textContent = '100%';
+            progressBar.classList.remove('bg-info');
+            progressBar.classList.add('bg-success');
+            progressText.textContent = 'Hoàn thành!';
+            
+            // Hàm safe get để tránh lỗi undefined
+            const safeGet = (obj, path, defaultValue = 0) => {
+                return path.split('.').reduce((acc, part) => acc && acc[part], obj) || defaultValue;
+            };
+
+            // Hiển thị kết quả chi tiết
+            let resultHTML = `
+                <div class="alert alert-success">
+                    <h4><i class="fas fa-check-circle me-2"></i>Training thành công!</h4>
+                    <hr>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Thông số Training:</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Epochs hoàn thành:</strong> ${safeGet(data, 'training_stats.epochs', 0)}</li>
+                                <li><strong>Độ chính xác tốt nhất:</strong> ${(safeGet(data, 'training_stats.best_accuracy', 0) * 100).toFixed(2)}%</li>
+                                <li><strong>Epoch tốt nhất:</strong> ${safeGet(data, 'training_stats.best_epoch', 0)}</li>
+                                <li><strong>Độ chính xác test:</strong> ${(safeGet(data, 'training_stats.test_accuracy', 0) * 100).toFixed(2)}%</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Kết quả cuối cùng:</h6>
+                            <ul class="list-unstyled">
+                                <li><strong>Train Accuracy:</strong> ${(safeGet(data, 'training_stats.final_train_accuracy', 0) * 100).toFixed(2)}%</li>
+                                <li><strong>Val Accuracy:</strong> ${(safeGet(data, 'training_stats.final_val_accuracy', 0) * 100).toFixed(2)}%</li>
+                                <li><strong>Train Loss:</strong> ${safeGet(data, 'training_stats.final_train_loss', 0).toFixed(4)}</li>
+                                <li><strong>Val Loss:</strong> ${safeGet(data, 'training_stats.final_val_loss', 0).toFixed(4)}</li>
+                            </ul>
+                        </div>
+                    </div>
+            `;
+            
+            if (data.data_stats) {
+                resultHTML += `
+                    <hr>
+                    <h6>Thống kê Dữ liệu:</h6>
+                    <div class="row">
+                        <div class="col-md-3"><strong>Tổng samples:</strong> ${safeGet(data.data_stats, 'total_samples', 0)}</div>
+                        <div class="col-md-3"><strong>Train samples:</strong> ${safeGet(data.data_stats, 'train_samples', 0)}</div>
+                        <div class="col-md-3"><strong>Val samples:</strong> ${safeGet(data.data_stats, 'val_samples', 0)}</div>
+                        <div class="col-md-3"><strong>Test samples:</strong> ${safeGet(data.data_stats, 'test_samples', 0)}</div>
+                    </div>
+                    <div class="mt-2">
+                        <strong>Phân bố nhãn:</strong> 
+                        ${data.data_stats.label_distribution ? 
+                            Object.entries(data.data_stats.label_distribution).map(([label, count]) => 
+                                `${label}: ${count}`).join(', ') : 
+                            'Không có dữ liệu'}
+                    </div>
+                `;
+            }
+            
+            resultHTML += `</div>`;
+            
+            // Hiển thị quick test results
+            if (data.quick_test && data.quick_test.length > 0) {
+                resultHTML += `
+                    <div class="card mt-3">
+                        <div class="card-header bg-warning text-dark">
+                            <h6 class="mb-0"><i class="fas fa-vial me-2"></i>Kiểm tra nhanh Model mới</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Văn bản</th>
+                                            <th>Cảm xúc</th>
+                                            <th>Độ tin cậy</th>
+                                            <th>Phương pháp</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${data.quick_test.map(test => {
+                                            // Safe get cho quick test data
+                                            const sentiment = test.sentiment || 'LỖI';
+                                            const confidence = test.confidence ? (test.confidence * 100).toFixed(2) : 'N/A';
+                                            const method = test.method || 'unknown';
+                                            const badgeClass = sentiment === 'TÍCH CỰC' ? 'bg-success' : 
+                                                              sentiment === 'TIÊU CỰC' ? 'bg-danger' : 'bg-warning';
+                                            
+                                            return `
+                                                <tr>
+                                                    <td>${test.text || 'N/A'}</td>
+                                                    <td><span class="badge ${badgeClass}">${sentiment}</span></td>
+                                                    <td>${confidence}%</td>
+                                                    <td><span class="badge bg-secondary">${method}</span></td>
+                                                </tr>
+                                            `;
+                                        }).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            resultHTML += `
+                <div class="text-center mt-3">
+                    <a href="/analyze" class="btn btn-primary me-2">
+                        <i class="fas fa-search me-1"></i>Test Model
+                    </a>
+                    <a href="/stats" class="btn btn-info me-2">
+                        <i class="fas fa-chart-bar me-1"></i>Xem Thống kê
+                    </a>
+                    <button onclick="location.reload()" class="btn btn-outline-secondary">
+                        <i class="fas fa-redo me-1"></i>Train tiếp
+                    </button>
+                </div>
+            `;
+            
+            resultDiv.innerHTML = resultHTML;
+        } else {
+            progressBar.style.width = '100%';
+            progressBar.textContent = '100%';
+            progressBar.classList.remove('bg-info');
+            progressBar.classList.add('bg-danger');
+            progressText.textContent = 'Lỗi!';
+            
+            resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <h4><i class="fas fa-exclamation-triangle me-2"></i>Lỗi Training</h4>
+                    <p class="mb-0">${data.error || 'Có lỗi xảy ra trong quá trình training'}</p>
+                </div>
+            `;
+        }
+    } catch (error) {
+        progressBar.style.width = '100%';
+        progressBar.textContent = '100%';
+        progressBar.classList.remove('bg-info');
+        progressBar.classList.add('bg-danger');
+        progressText.textContent = 'Lỗi kết nối!';
+        
+        resultDiv.innerHTML = `
+            <div class="alert alert-danger">
+                <h4><i class="fas fa-exclamation-triangle me-2"></i>Lỗi Kết nối</h4>
+                <p class="mb-0">${error.message}</p>
+            </div>
+        `;
+    }
+});
+</script>
+{% endblock %}

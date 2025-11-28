@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Trang chủ - Phân loại Cảm xúc Tiếng Việt{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Hero Section -->
+        <div class="hero-section text-center py-5 mb-5">
+            <h1 class="display-4 fw-bold text-primary mb-4">
+                <i class="fas fa-brain me-3"></i>
+                Phân loại Cảm xúc Tiếng Việt
+            </h1>
+            <p class="lead mb-4">
+                Ứng dụng demo sử dụng mô hình PhoBERT để phân loại cảm xúc trong văn bản tiếng Việt
+            </p>
+            <div class="row g-4 justify-content-center">
+                <div class="col-md-3">
+                    <div class="card feature-card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-search fa-3x text-primary mb-3"></i>
+                            <h5>Phân tích đơn</h5>
+                            <p>Phân tích cảm xúc cho từng văn bản riêng lẻ với kết quả chi tiết</p>
+                            <a href="{{ url_for('analyze_page') }}" class="btn btn-primary">Bắt đầu</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card feature-card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-list fa-3x text-success mb-3"></i>
+                            <h5>Phân tích hàng loạt</h5>
+                            <p>Phân tích nhiều văn bản cùng lúc, hỗ trợ upload file CSV/TXT</p>
+                            <a href="{{ url_for('batch_analyze_page') }}" class="btn btn-success">Khám phá</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card feature-card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-chart-bar fa-3x text-info mb-3"></i>
+                            <h5>Thống kê & Visualization</h5>
+                            <p>Biểu đồ phân bố cảm xúc và phân tích chi tiết kết quả</p>
+                            <a href="{{ url_for('stats_page') }}" class="btn btn-info">Xem thống kê</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card feature-card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-robot fa-3x text-warning mb-3"></i>
+                            <h5>Training Model</h5>
+                            <p>Huấn luyện mô hình mới với dữ liệu của bạn</p>
+                            <a href="{{ url_for('train_page') }}" class="btn btn-warning">Train Model</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Model Information -->
+        <div class="row mb-5">
+            <div class="col-md-8 mx-auto">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Thông tin Mô hình
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Kiến trúc Mô hình:</h6>
+                                <ul class="list-unstyled">
+                                    <li><strong>Base Model:</strong> PhoBERT Base</li>
+                                    <li><strong>Phương pháp:</strong> Transfer Learning</li>
+                                    <li><strong>Lớp phân loại:</strong> 3 classes</li>
+                                    <li><strong>Phiên bản:</strong> Enhanced 2.0</li>
+                                </ul>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Nhãn Cảm xúc:</h6>
+                                <div class="d-flex gap-2 flex-wrap mb-3">
+                                    <span class="badge bg-success">TÍCH CỰC</span>
+                                    <span class="badge bg-warning">TRUNG TÍNH</span>
+                                    <span class="badge bg-danger">TIÊU CỰC</span>
+                                </div>
+                                <h6>Tính năng Nâng cao:</h6>
+                                <ul class="list-unstyled small">
+                                    <li><i class="fas fa-check text-success me-1"></i> Pattern matching</li>
+                                    <li><i class="fas fa-check text-success me-1"></i> Xử lý phủ định</li>
+                                    <li><i class="fas fa-check text-success me-1"></i> Rule-based fallback</li>
+                                    <li><i class="fas fa-check text-success me-1"></i> Tiền xử lý tiếng Việt</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Start Guide -->
+        <div class="row">
+            <div class="col-md-8 mx-auto">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h4 class="mb-0">
+                            <i class="fas fa-play-circle me-2"></i>
+                            Hướng dẫn Nhanh
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-4 mb-3">
+                                <div class="border rounded p-3 h-100">
+                                    <i class="fas fa-search fa-2x text-primary mb-2"></i>
+                                    <h6>Phân tích Đơn</h6>
+                                    <p class="small text-muted">Nhập văn bản đơn lẻ để phân tích cảm xúc chi tiết</p>
+                                    <a href="{{ url_for('analyze_page') }}" class="btn btn-sm btn-outline-primary">Bắt đầu</a>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="border rounded p-3 h-100">
+                                    <i class="fas fa-upload fa-2x text-success mb-2"></i>
+                                    <h6>Upload File</h6>
+                                    <p class="small text-muted">Phân tích hàng loạt với file CSV hoặc TXT</p>
+                                    <a href="{{ url_for('batch_analyze_page') }}" class="btn btn-sm btn-outline-success">Tải lên</a>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <div class="border rounded p-3 h-100">
+                                    <i class="fas fa-robot fa-2x text-warning mb-2"></i>
+                                    <h6>Training</h6>
+                                    <p class="small text-muted">Huấn luyện mô hình với dữ liệu riêng</p>
+                                    <a href="{{ url_for('train_page') }}" class="btn btn-sm btn-outline-warning">Train</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% endblock %}
